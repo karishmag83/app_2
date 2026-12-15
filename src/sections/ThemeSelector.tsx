@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ArrowRight, Moon, Sun, X } from 'lucide-react'
 import { THEMES, getTheme, type Origin, type ThemeId, type ThemeTokens } from '../theme/themes'
 import { playEnter, playTick } from '../lib/sound'
+import { playDesignCanvasBuild } from './designCanvasBuild'
 
 interface ThemeSelectorProps {
   initialTheme: ThemeId
@@ -286,12 +287,30 @@ const PREVIEW_PROJECTS = [
  * A calm, live preview of the portfolio in the chosen finish. One quiet design
  * signature remains: the primary button is selected on the canvas, with
  * Karishma's cursor beside it.
+ *
+ * Each time the selector opens, the preview first builds itself, from wireframe to
+ * finished page (designCanvasBuild.ts), then rests in exactly this state. The
+ * `data-build` attributes are the hooks for that sequence. It is skipped when the
+ * visitor prefers reduced motion.
  */
 function DesignCanvas({ t }: { t: ThemeTokens }) {
   const hairline = `1px solid ${t.border}`
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root || typeof root.animate !== 'function') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    return playDesignCanvasBuild(root)
+  }, [])
+
+  // Colours for the build overlays, so a finish picked mid-sequence recolours them too.
+  const buildColours = {
+    '--tsb-bg': t.bg, '--tsb-surface2': t.surface2, '--tsb-text': t.text, '--tsb-accent': t.accent, '--tsb-on-accent': t.onAccent,
+  } as CSSProperties
 
   return (
-    <div className="ts-preview mx-auto w-full max-w-[560px]" aria-hidden="true">
+    <div ref={rootRef} className="ts-preview mx-auto w-full max-w-[560px]" aria-hidden="true" style={buildColours}>
       <div
         className="overflow-hidden rounded-[24px]"
         style={{
@@ -308,53 +327,62 @@ function DesignCanvas({ t }: { t: ThemeTokens }) {
             ))}
           </div>
           <div className="mx-auto truncate text-[11px]" style={{ color: t.subtle }}>
-            Portfolio <span className="px-0.5 opacity-60">/</span> <span className="font-semibold" style={{ color: t.text }}>Home</span>
+            Portfolio <span className="px-0.5 opacity-60">/</span>{' '}
+            <span className="ts-crumb-slot font-semibold" style={{ color: t.text }}>
+              <span data-build="home">Home</span>
+              <span data-build="stages" className="ts-crumb-stages" />
+            </span>
           </div>
           <img src="/karishma-avatar.jpg" alt="" className="h-6 w-6 rounded-full object-cover" style={{ boxShadow: `0 0 0 2px ${t.surface}, 0 0 0 3.5px ${t.accent}` }} />
         </div>
 
         {/* Page */}
-        <div className="px-6 pb-6 pt-5 sm:px-8 sm:pb-8" style={{ backgroundColor: t.bg, color: t.text }}>
-          <div className="flex items-center justify-between">
-            <span className="font-display text-[13px] font-bold">Karishma.</span>
-            <div className="flex gap-3 text-[9.5px]" style={{ color: t.muted }}>
+        <div data-build="page" className="relative px-6 pb-6 pt-5 sm:px-8 sm:pb-8" style={{ backgroundColor: t.bg, color: t.text }}>
+          {/* Build sequence layers: canvas under the page, wireframe and cursor over it */}
+          <div data-build="under" className="pointer-events-none absolute inset-0" />
+
+          <div className="relative z-[1] flex items-center justify-between">
+            <span data-build="logo" className="font-display text-[13px] font-bold">Karishma.</span>
+            <div data-build="links" className="flex gap-3 text-[9.5px]" style={{ color: t.muted }}>
               <span>Work</span><span>About</span><span>Contact</span>
             </div>
           </div>
 
-          <div className="mt-7 font-display text-[22px] font-semibold leading-[1.1] tracking-tight sm:text-[28px]">
+          <div data-build="h1" className="relative z-[1] mt-7 font-display text-[22px] font-semibold leading-[1.1] tracking-tight sm:text-[28px]">
             Designing products<br />people trust.
           </div>
-          <p className="mt-2.5 max-w-[300px] text-[10px] leading-relaxed sm:text-[11px]" style={{ color: t.muted }}>
+          <p data-build="lede" className="relative z-[1] mt-2.5 max-w-[300px] text-[10px] leading-relaxed sm:text-[11px]" style={{ color: t.muted }}>
             Research-led product design, accessible systems and AI experiences.
           </p>
 
-          <div className="relative mt-5 flex items-center gap-2">
-            <span className="relative rounded-full px-3.5 py-1.5 text-[10px] font-semibold" style={{ backgroundColor: t.accent, color: t.onAccent }}>
+          <div className="relative z-[1] mt-5 flex items-center gap-2">
+            <span data-build="btnP" className="relative rounded-full px-3.5 py-1.5 text-[10px] font-semibold" style={{ backgroundColor: t.accent, color: t.onAccent }}>
               View work →
-              <span className="ts-sel" style={{ borderColor: SELECTION }}>
+              <span data-build="sel" className="ts-sel" style={{ borderColor: SELECTION }}>
                 {['tl', 'tr', 'bl', 'br'].map(c => <span key={c} className={`ts-handle ts-handle-${c}`} style={{ borderColor: SELECTION }} />)}
               </span>
-              <span className="ts-cursor">
+              <span data-build="cursor" className="ts-cursor">
                 <svg viewBox="0 0 16 16" className="h-4 w-4" style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.3))' }}>
                   <path d="M2 1.5 13.5 7 8 8.4 5.6 14z" fill={t.accent} stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" />
                 </svg>
                 <span className="ts-cursor-tag" style={{ backgroundColor: t.accent, color: t.onAccent }}>Karishma</span>
               </span>
             </span>
-            <span className="rounded-full px-3.5 py-1.5 text-[10px] font-semibold" style={{ border: hairline, backgroundColor: t.surface, color: t.text }}>
+            <span data-build="btnG" className="rounded-full px-3.5 py-1.5 text-[10px] font-semibold" style={{ border: hairline, backgroundColor: t.surface, color: t.text }}>
               Résumé
             </span>
           </div>
 
-          <div className="mt-8 grid grid-cols-3 gap-2.5">
+          <div className="relative z-[1] mt-8 grid grid-cols-3 gap-2.5">
             {PREVIEW_PROJECTS.map(p => (
-              <div key={p.name} className="overflow-hidden rounded-xl" style={{ backgroundColor: t.surface, boxShadow: `0 0 0 1px ${t.border}` }}>
-                <img src={p.image} alt="" className="aspect-[4/3] w-full object-cover" decoding="async" />
+              <div key={p.name} data-build="card" className="overflow-hidden rounded-xl" style={{ backgroundColor: t.surface, boxShadow: `0 0 0 1px ${t.border}` }}>
+                <img data-build="img" src={p.image} alt="" className="aspect-[4/3] w-full object-cover" decoding="async" />
                 <div className="truncate px-2 py-1.5 text-[8.5px] font-semibold sm:text-[9.5px]">{p.name}</div>
               </div>
             ))}
           </div>
+
+          <div data-build="over" className="pointer-events-none absolute inset-0 z-[2]" />
         </div>
       </div>
     </div>

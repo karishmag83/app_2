@@ -524,6 +524,38 @@ img {
   70% { transform: translate(4px, 2px); }
 }
 @media (prefers-reduced-motion: reduce) { .ts-cursor { animation: none; } }
+
+/* Preview build sequence: wireframe to product (src/sections/designCanvasBuild.ts).
+   Colours come from --tsb-* on the preview root, so a finish picked mid-way recolours it. */
+.ts-crumb-slot { display: inline-grid; }
+.ts-crumb-slot > *, .ts-crumb-stages > * { grid-area: 1 / 1; }
+.ts-crumb-stages { display: inline-grid; justify-items: start; white-space: nowrap; }
+.ts-building :is([data-build="home"], [data-build="logo"], [data-build="links"], [data-build="h1"], [data-build="lede"],
+  [data-build="btnP"], [data-build="btnG"], [data-build="card"], [data-build="sel"], [data-build="cursor"]) { opacity: 0; }
+.tsb-canvas {
+  position: absolute; inset: 0;
+  background-color: var(--tsb-surface2);
+  background-image: radial-gradient(color-mix(in srgb, var(--tsb-text) 16%, transparent) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.tsb-pour { position: absolute; inset: 0; background-color: var(--tsb-bg); }
+.tsb-grid {
+  position: absolute; top: 0; bottom: 0;
+  background: color-mix(in srgb, var(--tsb-accent) 5%, transparent);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--tsb-accent) 14%, transparent), inset -1px 0 0 color-mix(in srgb, var(--tsb-accent) 14%, transparent);
+}
+.tsb-wf { position: absolute; border-radius: 4px; background: color-mix(in srgb, var(--tsb-text) 9%, transparent); }
+.tsb-wf-pill { border-radius: 999px; background: transparent; border: 1px dashed color-mix(in srgb, var(--tsb-text) 32%, transparent); }
+.tsb-wf-box { border-radius: 12px; background: transparent; border: 1px dashed color-mix(in srgb, var(--tsb-text) 28%, transparent); color: var(--tsb-text); }
+.tsb-wf-box svg { position: absolute; left: 0; top: 0; width: 100%; }
+.tsb-red { position: absolute; background: #ff5a36; }
+.tsb-red span {
+  position: absolute; padding: 0 4px; border-radius: 3px; white-space: nowrap;
+  font-size: 7.5px; font-weight: 700; line-height: 1.4; color: #fff; background: #ff5a36;
+}
+.tsb-cursor { position: absolute; left: 0; top: 0; display: flex; align-items: flex-start; gap: 1px; }
+.tsb-cursor svg { width: 16px; height: 16px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3)); }
+.tsb-click { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 1.5px solid var(--tsb-accent); opacity: 0; }
 @keyframes ts-name-in {
   from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
   to   { opacity: 1; transform: none; filter: none; }
