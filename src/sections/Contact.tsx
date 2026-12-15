@@ -8,22 +8,58 @@ gsap.registerPlugin(ScrollTrigger)
 
 // Messages are relayed to Karishma's inbox by FormSubmit (formsubmit.co), so the
 // form needs no passwords or server settings and works on every domain.
+//
+// FormSubmit can take up to a minute to answer, so visitors are never kept waiting:
+// - the post is a CORS "simple" request (form encoded), so there is no preflight round trip;
+// - it is sent with keepalive, so delivery finishes even if the visitor leaves the page;
+// - the form confirms after CONFIRM_AFTER_MS unless the relay has already said no, and a
+//   later failure gives the visitor their words back with a ready-to-send email link.
 const CONTACT_ENDPOINT = `https://formsubmit.co/ajax/${PROFILE.email}`
-const SEND_FAILED = `Your message couldn't be sent. Please email me at ${PROFILE.email}.`
+const CONFIRM_AFTER_MS = 4000
+const KEEPALIVE_MAX_BYTES = 60_000 // browsers cap keepalive bodies at 64 KB
+
+type ContactFields = { name: string; email: string; subject: string; message: string }
+const EMPTY_FORM: ContactFields = { name: '', email: '', subject: '', message: '' }
+const isEmpty = (f: ContactFields) => !f.name && !f.email && !f.subject && !f.message
+
+async function deliverMessage(fields: ContactFields, honeypot: string): Promise<void> {
+  const body = new URLSearchParams({
+    ...fields,
+    _subject: `[Portfolio] ${fields.subject}`,
+    _replyto: fields.email,
+    _template: 'table',
+    _honey: honeypot,
+  }).toString()
+  const response = await fetch(CONTACT_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      Accept: 'application/json',
+    },
+    body,
+    keepalive: new Blob([body]).size < KEEPALIVE_MAX_BYTES,
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok || String(result.success) !== 'true') {
+    throw new Error(result.message || `Contact relay answered ${response.status}`)
+  }
+}
+
+const mailtoFor = (f: ContactFields) =>
+  `mailto:${PROFILE.email}?subject=${encodeURIComponent(f.subject)}&body=${encodeURIComponent(`${f.message}\n\n${f.name}`)}`
 
 export default function Contact() {
   const sectionRef = useRef<HTMLElement>(null)
   const honeypotRef = useRef<HTMLInputElement>(null)
-  const [formState, setFormState] = useState({
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
-  })
+  const resetTimer = useRef<number | undefined>(undefined)
+  const [formState, setFormState] = useState<ContactFields>(EMPTY_FORM)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
-  const [submitError, setSubmitError] = useState('')
+  // The message that could not be delivered, kept for the "email it instead" link.
+  const [failedDraft, setFailedDraft] = useState<ContactFields | null>(null)
   const isFormIncomplete = !formState.name || !formState.email || !formState.subject || !formState.message
+
+  useEffect(() => () => window.clearTimeout(resetTimer.current), [])
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -73,44 +109,34 @@ export default function Contact() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isSubmitting) return
+    const fields = formState
     setIsSubmitting(true)
-    setSubmitError('')
+    setFailedDraft(null)
 
-    try {
-      const response = await fetch(CONTACT_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          name: formState.name,
-          email: formState.email,
-          subject: formState.subject,
-          message: formState.message,
-          _subject: `[Portfolio] ${formState.subject}`,
-          _replyto: formState.email,
-          _template: 'table',
-          _honey: honeypotRef.current?.value ?? '',
-        }),
-      })
-
-      const result = await response.json().catch(() => ({}))
-      if (!response.ok || String(result.success) !== 'true') {
-        throw new Error(result.message || `Contact relay answered ${response.status}`)
-      }
-
-      setIsSubmitted(true)
-      setTimeout(() => {
-        setIsSubmitted(false)
-        setFormState({ name: '', email: '', subject: '', message: '' })
-      }, 3000)
-    } catch (error) {
+    // Runs whenever delivery fails, even after the form has already said "sent".
+    const fail = (error: unknown) => {
       console.error('Contact form submit failed', error)
-      setSubmitError(SEND_FAILED)
-    } finally {
-      setIsSubmitting(false)
+      window.clearTimeout(resetTimer.current)
+      setIsSubmitted(false)
+      setFormState(current => (isEmpty(current) ? fields : current))
+      setFailedDraft(fields)
+      return 'failed' as const
     }
+    const delivery = deliverMessage(fields, honeypotRef.current?.value ?? '')
+      .then(() => 'sent' as const, fail)
+    const outcome = await Promise.race([
+      delivery,
+      new Promise<'pending'>(resolve => window.setTimeout(() => resolve('pending'), CONFIRM_AFTER_MS)),
+    ])
+
+    setIsSubmitting(false)
+    if (outcome === 'failed') return
+    setIsSubmitted(true)
+    resetTimer.current = window.setTimeout(() => {
+      setIsSubmitted(false)
+      setFormState(EMPTY_FORM)
+    }, 3000)
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -118,8 +144,8 @@ export default function Contact() {
       ...prev,
       [e.target.name]: e.target.value
     }))
-    if (submitError) {
-      setSubmitError('')
+    if (failedDraft) {
+      setFailedDraft(null)
     }
   }
 
@@ -258,8 +284,14 @@ export default function Contact() {
                   )}
                 </button>
               </div>
-              {submitError && (
-                <p className="text-sm text-red-600">{submitError}</p>
+              {failedDraft && (
+                <p role="alert" className="text-sm text-red-600">
+                  Your message couldn't be sent.{' '}
+                  <a href={mailtoFor(failedDraft)} className="font-medium underline underline-offset-2">
+                    Email it to {PROFILE.email}
+                  </a>{' '}
+                  instead.
+                </p>
               )}
             </form>
           </div>
