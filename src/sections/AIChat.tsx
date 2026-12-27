@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import ChatMarkdown from './chat/ChatMarkdown'
 import { AIMark } from './AIOrb'
+import { PROFILE } from '../data/profile.ts'
 import {
   generateSmartResponse,
   suggestionsFor,
@@ -569,7 +570,7 @@ export default function AIChat({ onClose }: AIChatProps) {
             )}
           </div>
           <p className="mt-2 px-1 text-center text-[11px]" style={{ color: 'var(--subtle-color)' }}>
-            AI answers can be imperfect. Her <a className="underline underline-offset-2" href="/Karishma-Dilip-Gawali-Resume.pdf" target="_blank" rel="noopener noreferrer">résumé</a> is the source of truth.
+            AI answers can be imperfect. Her <a className="underline underline-offset-2" href={PROFILE.resumeUrl} target="_blank" rel="noopener noreferrer">résumé</a> is the source of truth.
           </p>
         </form>
 

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useIsDark } from '../hooks/useIsDark'
+import { PROFILE } from '../data/profile.ts'
 
 // ─── Project Data (real content) ────────────────────────────────────────────
 const PROJECTS = [
@@ -546,7 +547,7 @@ function ContactScreen() {
     },
     { label: 'LinkedIn', value: 'linkedin.com/in/karishmagawali', icon: '💼', hint: 'View profile →', hintColor: t.accent, action: () => window.open('https://www.linkedin.com/in/karishmagawali/', '_blank') },
     { label: 'Portfolio', value: 'karishmagawali.netlify.app', icon: '🌐', hint: 'View site →', hintColor: t.accent, action: () => window.open('https://karishmagawali.netlify.app/', '_blank') },
-    { label: 'Resume', value: 'View in About section', icon: '📄', hint: 'Go there →', hintColor: t.dark ? '#c4b5fd' : '#6d28d9', action: () => { const el = document.querySelector('#about'); if (el) el.scrollIntoView({ behavior: 'smooth' }) } },
+    { label: 'Resume', value: 'View résumé', icon: '📄', hint: 'Open résumé →', hintColor: t.dark ? '#c4b5fd' : '#6d28d9', action: () => window.open(PROFILE.resumeUrl, '_blank', 'noopener,noreferrer') },
   ]
 
   return (
