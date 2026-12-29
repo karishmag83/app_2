@@ -11,6 +11,7 @@
 import { projects, type Project } from '../data/projects.ts'
 import {
   AI_EXTRA_FACTS,
+  BRAND_ROUTES,
   CASE_STUDY_ROUTES,
   EDUCATION,
   EXPERIENCE,
@@ -65,8 +66,8 @@ const ACTIONS = {
 const SRC = { resume: 'Résumé', site: 'Portfolio', recs: 'LinkedIn recommendations', caseStudy: (p: Project) => `${p.title} case study` }
 
 const FOLLOW_UPS = {
-  general: ['Why hire Karishma?', 'Show me her best work', 'Check fit for my role'],
-  afterSkill: ['Show me examples', 'Summarize her experience', 'Check fit for my role'],
+  general: ['Why hire Karishma?', 'Show me her best work', 'How do I contact her?'],
+  afterSkill: ['Show me examples', 'Summarize her experience', 'How do I contact her?'],
   afterRole: ['Tell me more', 'What was her biggest impact?', 'Show me her best work'],
   afterProject: ['Tell me more', 'Show another project', 'Why hire Karishma?'],
 }
@@ -74,7 +75,9 @@ const FOLLOW_UPS = {
 /* ───────────────────────── Small helpers ───────────────────────── */
 
 const orgShort = (o: string) => o.split(',')[0]
-const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+/** Lowercases a sentence start, leaving abbreviations such as "EV" alone. */
+const lower = (s: string) => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
+const named = (msg: string, name: string) => new RegExp(`\\b${name.toLowerCase()}\\b`).test(msg)
 
 const allMetrics = () =>
   EXPERIENCE.flatMap(r => (r.metrics ?? []).map(m => ({ ...m, org: orgShort(r.org) })))
@@ -82,7 +85,7 @@ const allMetrics = () =>
 /* ───────────────────────── Knowledge ───────────────────────── */
 
 const ROLE_ALIASES: Record<string, string[]> = {
-  atlassian: ['atlassian', 'rovo'],
+  intuit: ['intuit', 'quickbooks', 'cash flow', 'cash-flow', 'invoic'],
   roux: ['roux', 'health portal', 'co-op', 'coop'],
   hexaware: ['hexaware', 'retail bank'],
 }
@@ -118,11 +121,21 @@ interface Skill {
 const DEV_NAMES: Record<string, string> = {
   react: 'React', typescript: 'TypeScript', javascript: 'JavaScript', html: 'HTML', css: 'CSS', angular: 'Angular',
   'node.js': 'Node.js', nodejs: 'Node.js', node: 'Node.js', storybook: 'Storybook', 'd3': 'D3.js', 'rest api': 'REST APIs',
-  github: 'GitHub', git: 'Git', sass: 'Sass', redux: 'Redux', bootstrap: 'Bootstrap', sql: 'SQL', 'front-end': 'front-end development',
+  github: 'GitHub', git: 'Git', 'front-end': 'front-end development',
   frontend: 'front-end development', coding: 'coding', code: 'coding', developer: 'development',
 }
 
+/** Whole-word match for short names, word-start match for the rest ("prototyp" finds "prototyping"). */
+const mentions = (msg: string, alias: string) =>
+  new RegExp(`(?<![a-z0-9])${alias.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}${alias.length <= 3 ? '(?![a-z0-9])' : ''}`).test(msg)
+
 const SKILLS: Skill[] = [
+  {
+    id: 'ai-tools',
+    aliases: ['claude', 'chatgpt', 'openai', 'figma make'],
+    short: '**AI tools:** Claude, Claude Code, ChatGPT, the OpenAI API and Figma Make.',
+    answer: () => 'Yes. At Intuit she built working prototypes of a conversational cash-flow assistant with Claude Code. Atlas, her agentic assistant project, uses the OpenAI API and Claude, and she also lists ChatGPT and Figma Make in her toolkit.',
+  },
   {
     id: 'figma',
     aliases: ['figma', 'dev mode', 'auto layout', 'figjam'],
@@ -132,8 +145,8 @@ const SKILLS: Skill[] = [
   {
     id: 'prototyping',
     aliases: ['prototyp', 'protopie', 'framer'],
-    short: '**Prototyping:** Figma, ProtoPie, Framer and React, behind the 11% Rovo AI adoption lift.',
-    answer: () => 'Yes. She prototypes in Figma, ProtoPie and Framer, and in React when an interaction needs real data. Prototyping and A/B testing drove the **11%** lift in Rovo AI adoption at Atlassian, and her scheduling prototypes at the Roux Institute made tasks **25%** faster.',
+    short: '**Prototyping:** Figma, ProtoPie, Framer and React, plus working prototypes built with Claude Code.',
+    answer: () => 'Yes. She prototypes in Figma, ProtoPie and Framer, and in React when an interaction needs real data. At Intuit she built working prototypes of a cash-flow assistant with Claude Code, and task success rose from **68% to 87%** across usability testing rounds. Her scheduling prototypes at the Roux Institute made tasks **25%** faster.',
   },
   {
     id: 'research',
@@ -141,7 +154,7 @@ const SKILLS: Skill[] = [
     short: '**User research:** Jobs-to-Be-Done discovery, participatory workshops, usability testing and A/B tests.',
     answer: () =>
       'Research is the foundation of her process:\n\n' +
-      '- **Discovery:** Jobs-to-Be-Done interviews with Jira administrators at Atlassian, and participatory workshops with patients and clinicians at the Roux Institute.\n' +
+      '- **Discovery:** 15 user interviews mapped to Jobs-to-Be-Done for QuickBooks invoicing and cash flow at Intuit, and participatory workshops with patients and clinicians at the Roux Institute.\n' +
       '- **Evaluation:** usability testing, heuristic evaluation, and accessibility studies with assistive technology users.\n' +
       '- **Measurement:** A/B tests, task success, and UX metrics such as SUS and HEART.\n\n' +
       'She runs studies and synthesizes findings with tools such as Maze and Dovetail.',
@@ -150,20 +163,20 @@ const SKILLS: Skill[] = [
   {
     id: 'accessibility',
     aliases: ['accessib', 'wcag', 'a11y', 'screen reader', 'inclusive'],
-    short: '**Accessibility:** WCAG 2.2 AA reviews at Atlassian and 94% biometric login success after studies with assistive technology users.',
+    short: '**Accessibility:** WCAG 2.2 AA reviews at Intuit and 94% biometric login success after studies with assistive technology users.',
     answer: () =>
       'Accessibility is where her design starts, not a final check:\n\n' +
-      '- **WCAG 2.2 AA reviews** with screen reader and contrast testing for Jira Service Management and the Confluence editor.\n' +
+      '- **WCAG 2.2 AA reviews** and heuristic evaluation at Intuit, leading to **35** usability and accessibility improvements across core accounting workflows.\n' +
       '- **Inclusive authentication:** she tested biometric sign-in with keyboard and assistive technology users, raising login success to **94%**.\n' +
       '- **Accessible by default:** WCAG 2.1 AA dashboards at Hexaware, and **7 accessible university websites** delivered by the design club she founded.',
   },
   {
     id: 'design-systems',
     aliases: ['design system', 'design token', 'tokens studio', 'component librar', 'tokeni', 'style guide'],
-    short: '**Design systems:** 30+ tokenized components in the Atlassian Design System and a 60+ component fintech system (Quorum).',
+    short: '**Design systems:** standardized design tokens at Intuit and a 60+ component fintech system (Quorum).',
     answer: () =>
       'Design systems are one of her strengths:\n\n' +
-      '- **Atlassian Design System:** consolidated **30+** tokenized components, improving handoff and implementation fidelity.\n' +
+      '- **Intuit:** standardized design tokens in Tokens Studio for a consistent product UI.\n' +
       '- **Quorum:** a fintech system of **60+** tokenized components with light and dark themes, which made screen assembly **45%** faster.\n' +
       '- **Hexaware:** a reusable component library with usage guidelines that made engineering handoff **35%** more efficient.',
   },
@@ -176,7 +189,7 @@ const SKILLS: Skill[] = [
   },
   {
     id: 'dev',
-    aliases: ['react', 'typescript', 'javascript', 'html', 'css', 'angular', 'node.js', 'nodejs', 'storybook', 'rest api', 'github', 'sass', 'redux', 'bootstrap', 'sql', 'front-end', 'frontend', 'coding', 'code', 'developer'],
+    aliases: ['react', 'typescript', 'javascript', 'html', 'css', 'angular', 'node.js', 'nodejs', 'storybook', 'rest api', 'github', 'front-end', 'frontend', 'coding', 'code', 'developer'],
     short: '**Front-end development:** HTML, CSS, JavaScript, TypeScript, React, Angular, Node.js and Storybook.',
     answer: asked => {
       const name = asked ? DEV_NAMES[asked] ?? asked : 'front-end development'
@@ -208,14 +221,14 @@ const SKILLS: Skill[] = [
   {
     id: 'brand',
     aliases: ['visual design', 'ui design', 'typography', 'branding', 'brand identity', 'logo'],
-    short: '**Visual and brand design:** identities for Bloom, Volta and Harvest.',
-    answer: () => 'Yes. Alongside product work she creates brand identities, including **Bloom** (wellness app), **Volta** (EV startup) and **Harvest** (food delivery), each with logo, color, typography and applications. You can find them in the Brand Design section.',
+    short: '**Visual and brand design:** identities for Aambat, Bloom, Volta and Harvest.',
+    answer: () => 'Yes. Alongside product work she creates brand identities, including **Aambat** (sour soda), **Bloom** (wellness app), **Volta** (EV startup) and **Harvest** (food delivery), each with logo, color, typography and applications.',
   },
   {
     id: 'experimentation',
     aliases: ['a/b', 'ab test', 'experiment', 'analytics', 'heart framework', 'kpi', 'data-driven', 'data driven'],
-    short: '**Experimentation:** A/B tests at Atlassian and Hexaware, measured with task success, SUS and HEART.',
-    answer: () => 'Yes. She designs with measurement in mind: A/B tests on Rovo AI entry points at Atlassian and on payment screens at Hexaware, plus UX metrics such as task success, SUS and HEART.',
+    short: '**Experimentation:** A/B tests at Hexaware, measured with task success, SUS and HEART.',
+    answer: () => 'Yes. She designs with measurement in mind: A/B tests on payment screens at Hexaware, UX metrics tracked at Intuit, and measures such as task success, SUS and HEART.',
   },
   {
     id: 'collaboration',
@@ -231,7 +244,7 @@ const SKILLS: Skill[] = [
     id: 'pm-tools',
     aliases: ['jira', 'confluence', 'notion', 'miro'],
     short: '**Team tools:** Jira, Confluence, Notion and Miro.',
-    answer: () => 'Yes. She works in Jira, Confluence, Notion and Miro, and at Atlassian she has designed for Jira and Confluence themselves.',
+    answer: () => 'Yes. She works in Jira, Confluence, Notion and Miro. At Intuit she wrote developer handoff specifications in Jira.',
   },
   {
     id: 'adobe',
@@ -261,7 +274,7 @@ const SKILLS: Skill[] = [
 
 const AI_ANSWER =
   'AI is a consistent thread in Karishma’s work:\n\n' +
-  '- **Rovo AI at Atlassian:** defined conversational patterns for AI search and agents in Confluence, validated with prototypes and A/B tests, for an **11%** lift in initial adoption.\n' +
+  '- **Cash-flow assistant at Intuit:** a conversational AI assistant that explains financial insights through clear visualizations and editable responses. Task success rose from **68% to 87%** across usability testing rounds.\n' +
   '- **Atlas:** an agentic AI assistant for enterprise operations with transparent suggestions, source citations and approval controls, which made request resolution **35%** faster.\n' +
   '- **AI Care Navigator:** plain-language visit summaries and AI-generated preparation questions for chronic care patients.\n' +
   '- **Teaching:** graduate head teaching assistant for AI for UX, where she ran generative AI ideation workshops.'
@@ -290,11 +303,21 @@ const DOMAINS: { id: string; aliases: string[]; answer: string; projects: string
     projects: ['folio-tracker'],
   },
   {
+    id: 'small-business',
+    aliases: ['small business', 'small-business', 'accounting', 'accountant', 'bookkeeping', 'smb'],
+    answer:
+      'Yes. At **Intuit** she designed QuickBooks workflows for small businesses:\n\n' +
+      '- **Invoicing:** responsive, mobile-first screens based on 15 user interviews, which made invoice creation **25%** faster.\n' +
+      '- **Cash flow:** a conversational AI assistant that raised task success from **68% to 87%**.\n' +
+      '- **Core accounting workflows:** **35** usability and accessibility improvements.',
+    projects: [],
+  },
+  {
     id: 'enterprise',
     aliases: ['enterprise', 'b2b', 'saas', 'productivity', 'collaboration software', 'collaboration tool', 'admin', 'internal tool'],
     answer:
       'Enterprise and B2B SaaS is her core:\n\n' +
-      '- **Atlassian:** workflows in Jira, Confluence and Jira Service Management, from board and backlog filtering to conversational AI.\n' +
+      '- **Intuit:** QuickBooks invoicing, cash-flow and accounting workflows for small businesses, including conversational AI.\n' +
       '- **Hexaware Technologies:** banking platforms and operations dashboards for enterprise clients.\n' +
       '- **Atlas and Tickerline:** an enterprise AI assistant and an institutional trading dashboard.',
     projects: [],
@@ -304,6 +327,12 @@ const DOMAINS: { id: string; aliases: string[]; answer: string; projects: string
     aliases: ['sustainab', 'e-commerce', 'ecommerce', 'marketplace', 'climate', 'circular'],
     answer: 'Her **RePack Portal** case study covers sustainable packaging returns for e-commerce: a three-click return flow, real-time carbon tracking and an eco-points reward system for consumers and brands.',
     projects: ['repack-portal'],
+  },
+  {
+    id: 'aambat',
+    aliases: ['aambat', 'packaging design', 'advertising campaign', 'soda'],
+    answer: '**Aambat** is a sour soda brand designed for RimZim in 2023. It began as a research project while she was working as a UX researcher. The RimZim team liked the research and trusted her to design the whole brand. The process was designer-led, with AI used to explore ideas faster. Its label pinches harder as the drink gets sourer. It covers naming, identity, packaging, a campaign and branded items. You can read the [Aambat case study](/brand/aambat).',
+    projects: [],
   },
   {
     id: 'iot',
@@ -336,52 +365,19 @@ const projectTechIndex = (() => {
   return index
 })()
 
-/* ───────────────────────── Job-description fit ───────────────────────── */
-
-const FIT_SIGNALS: { label: string; keywords: string[]; evidence: string }[] = [
-  { label: 'Research and product discovery', keywords: ['research', 'discovery', 'interview', 'usability', 'user testing', 'jobs-to-be-done', 'jtbd', 'insight', 'validate'], evidence: 'Jobs-to-Be-Done discovery with Jira administrators at Atlassian and participatory research with patients and clinicians at the Roux Institute.' },
-  { label: 'Interaction and visual design', keywords: ['interaction', 'prototyp', 'figma', 'visual design', 'wireframe', 'high-fidelity', 'user flow', 'ui design', 'ux/ui', 'ui/ux'], evidence: 'End-to-end flows from wireframes to high-fidelity prototypes in Figma and ProtoPie across six published case studies.' },
-  { label: 'Design systems', keywords: ['design system', 'component', 'token', 'pattern library', 'storybook', 'style guide'], evidence: 'Consolidated 30+ tokenized components in the Atlassian Design System and built a component library at Hexaware that made handoff 35% more efficient.' },
-  { label: 'AI and conversational experiences', keywords: [' ai ', 'ai-', 'artificial intelligence', 'machine learning', 'llm', 'conversational', 'chatbot', 'agent', 'copilot', 'generative', 'genai'], evidence: 'Defined conversational patterns for Rovo AI (11% adoption lift), designed the Atlas agentic assistant, and taught AI for UX at Northeastern.' },
-  { label: 'Accessibility', keywords: ['accessib', 'wcag', 'a11y', 'inclusive', 'screen reader', 'ada '], evidence: 'WCAG 2.2 AA reviews for Jira Service Management and Confluence, and 94% biometric login success after studies with assistive technology users.' },
-  { label: 'Front-end fluency', keywords: ['react', 'typescript', 'javascript', 'html', 'css', 'front-end', 'frontend', 'code', 'engineer'], evidence: 'Builds in React and TypeScript, including HIPAA-compliant role-based permissions at the Roux Institute.' },
-  { label: 'Data, metrics and experimentation', keywords: ['a/b', 'experiment', 'metric', 'analytics', 'data-driven', 'data driven', 'kpi', 'dashboard', 'data visual'], evidence: 'A/B tests on Rovo AI entry points and payment screens, and D3 analytics dashboards (Tickerline, Folio Tracker).' },
-  { label: 'Enterprise and B2B SaaS', keywords: ['b2b', 'saas', 'enterprise', 'admin', 'workflow', 'platform', 'collaboration tool'], evidence: 'Designs enterprise workflows in Jira, Confluence and Jira Service Management at Atlassian.' },
-  { label: 'Healthcare', keywords: ['health', 'clinical', 'patient', 'hipaa', 'medical'], evidence: 'A HIPAA-compliant digital health portal at the Roux Institute, plus the AI Care Navigator and Restoration Medicine case studies.' },
-  { label: 'Fintech', keywords: ['fintech', 'banking', 'payment', 'finance', 'financial', 'trading', 'checkout'], evidence: 'Retail banking onboarding at Hexaware (40% higher task success), the Quorum fintech design system and Folio Tracker.' },
-  { label: 'Mobile', keywords: ['mobile', 'ios', 'android', 'native app', 'apple hig', 'material design'], evidence: 'Hearth and Pulse, iOS and Android apps designed through to engineering handoff.' },
-  { label: 'Collaboration and leadership', keywords: ['cross-functional', 'stakeholder', 'mentor', 'workshop', 'sprint', 'agile', 'collaborat', 'lead ', 'leadership'], evidence: 'Leads design sprints with product and engineering, mentored 150+ graduate students as lead TA, and founded a 90-member design club.' },
-]
+/* ───────────────────────── Job descriptions ───────────────────────── */
 
 const JD_HINTS = /(responsibilit|requirement|qualification|what you('|’)ll do|you will|we('|’)re looking|we are looking|about the role|nice to have|preferred|years of experience|must have|job description)/
 
 const looksLikeJobDescription = (msg: string) =>
   msg.startsWith('job description:') || (msg.length > 260 && JD_HINTS.test(msg))
 
-function analyzeFit(raw: string): string {
-  const msg = ` ${raw.toLowerCase().replace(/[\n\r]+/g, ' ')} `
-  const matches = FIT_SIGNALS
-    .map(s => ({ s, hits: s.keywords.filter(k => msg.includes(k)).length }))
-    .filter(x => x.hits > 0)
-    .sort((a, b) => b.hits - a.hits)
-
-  const years = msg.match(/(\d+)\s*\+?\s*(?:-|to)?\s*\d*\s*years/)
-  const asked = years ? Number(years[1]) : null
-  const mine = parseInt(PROFILE.yearsExperience, 10)
-
-  if (matches.length === 0) {
-    return `I could not map this description to Karishma’s experience with confidence. Her core is **product design for complex products**: research, interaction design, design systems, accessibility and AI experiences, backed by React and TypeScript.\n\nIf you share more about the role, I can be more specific, or you can reach her at ${PROFILE.email}.`
-  }
-
-  const strength = matches.length >= 5 ? 'a strong match' : matches.length >= 3 ? 'a solid match' : 'a partial match'
-  const lines = matches.slice(0, 5).map(({ s }) => `- **${s.label}:** ${s.evidence}`)
-  const discuss: string[] = []
-  if (asked !== null && asked > mine) {
-    discuss.push(`The role asks for ${asked}+ years. Karishma has ${PROFILE.yearsExperience} years of product design experience, with depth in enterprise software, healthcare and fintech.`)
-  }
-  discuss.push('Anything I have not mapped above is best discussed with her directly. She can walk you through the most relevant work.')
-
-  return `Based on this description, Karishma looks like **${strength}**.\n\n**Strong matches**\n${lines.join('\n')}\n\n**Worth discussing**\n${discuss.map(d => `- ${d}`).join('\n')}`
+/** No verdicts on specific roles: point to the résumé and to Karishma instead. */
+const FIT_ANSWER: SmartResponse = {
+  topic: 'fit',
+  response: `I do not rate how well Karishma fits a specific role. Her résumé and case studies show her experience best, and she is happy to talk through the role with you at ${PROFILE.email}.\n\nI can answer questions about her skills, projects or background.`,
+  suggestions: ['What are her skills?', 'Show me her best work', 'Summarize her experience'],
+  actions: [ACTIONS.resume, ACTIONS.email],
 }
 
 /* ───────────────────────── Retrieval fallback ───────────────────────── */
@@ -463,13 +459,20 @@ function isPrivate(msg: string): 'current' | 'personal' | null {
 
 /* ───────────────────────── Answer builders ───────────────────────── */
 
-function projectDetail(p: Project, deep = false): string {
+function projectDetail(p: Project, deep = false, msg = ''): string {
+  // A question about one part of the project ("how does it handle medications?") gets that part first
+  const about = new Set(tokenize(p.title))
+  const asked = tokenize(msg).filter(t => !about.has(t))
+  const relevant = deep ? [] : p.caseStudy.keyFeatures.filter(f => tokenize(f).some(t => asked.includes(t))).slice(0, 3)
+  if (relevant.length) {
+    return `In **${p.title}**, the features closest to your question are:\n\n${relevant.map(f => `- ${f}`).join('\n')}\n\n${p.description}`
+  }
   if (deep) {
     const process = p.caseStudy.process.map(s => `- **${s.phase}:** ${s.description}`)
     return `How **${p.title}** came together:\n\n${process.join('\n')}\n\nBuilt with ${p.caseStudy.technologies.join(', ')}.`
   }
   const results = p.caseStudy.results.slice(0, 3).map(r => `- **${r.value}** ${r.metric.toLowerCase()}: ${lower(r.description)}`)
-  return `**${p.title}** is ${lower(p.subtitle)}.\n\n${p.description}\n\n${results.join('\n')}`
+  return `**${p.title}:** ${p.subtitle}.\n\n${p.description}\n\n${results.join('\n')}`
 }
 
 function roleDetail(r: CareerItem, msg = ''): string {
@@ -490,22 +493,22 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
         topic,
         response:
           'I am Karishma’s AI assistant. I know her experience, case studies, skills and recommendations, and I can:\n\n' +
-          '- Summarize her background in a few lines\n- Walk you through any case study\n- Check how her experience matches a job description\n- Point you to her résumé and contact details\n\nWhat would you like to know?',
-        suggestions: ['Summarize her in 3 lines', 'Show me her best work', 'Check fit for my role'],
+          '- Summarize her background in a few lines\n- Walk you through any case study\n- Explain her skills, process and results\n- Point you to her résumé and contact details\n\nWhat would you like to know?',
+        suggestions: ['Summarize her in 3 lines', 'Show me her best work', 'How do I contact her?'],
       }
     case 'thanks':
       return { topic, response: 'You are welcome. Is there anything else you would like to know about Karishma’s work?', suggestions: FOLLOW_UPS.general }
     case 'bye':
       return { topic, response: `Thank you for visiting. If you would like to continue the conversation, Karishma is at ${PROFILE.email}.`, suggestions: [], actions: [ACTIONS.email, ACTIONS.resume] }
     case 'summary': {
-      const m = allMetrics()
+      const top = EXPERIENCE.flatMap(r => r.metrics?.slice(0, 1) ?? []).map(m => `**${m.value}** ${lower(m.label)}`)
       return {
         topic,
         response:
-          `Karishma Dilip Gawali is a product designer with more than four years of experience turning complex, high-stakes workflows into products people trust. ` +
-          `Her work spans enterprise software, conversational AI, healthcare and fintech, with results such as **${m[0]?.value}** ${lower(m[0]?.label ?? '')} and **${m[1]?.value}** ${lower(m[1]?.label ?? '')}. ` +
+          `Karishma Dilip Gawali is a product designer with more than five years of experience turning complex, high-stakes workflows into products people trust. ` +
+          `Her work spans enterprise software, conversational AI, healthcare and fintech, with results such as ${top[0]} and ${top[top.length - 1]}. ` +
           `She pairs research and interaction design with React and TypeScript, and she has mentored more than 150 graduate designers.`,
-        suggestions: ['Why hire Karishma?', 'Show me her best work', 'Check fit for my role'],
+        suggestions: ['Why hire Karishma?', 'Show me her best work', 'How do I contact her?'],
         actions: [ACTIONS.resume],
         sources: [SRC.resume],
       }
@@ -513,7 +516,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
     case 'pitch': {
       const quote = TESTIMONIAL_QUOTES[0]
       const where: Record<string, string> = {
-        atlassian: 'enterprise software at Atlassian',
+        intuit: 'accounting software at Intuit',
         roux: 'a HIPAA-compliant health portal at the Roux Institute',
         hexaware: 'retail banking at Hexaware Technologies',
       }
@@ -528,7 +531,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
           `- **Measurable outcomes.** ${metrics.slice(0, -1).join(', ')}, and ${metrics[metrics.length - 1]}.\n` +
           '- **Design that ships.** Research and interaction design backed by React and TypeScript, with accessibility built in from the start.\n\n' +
           `“${quote.quote.split('. ')[0]}.” ${quote.name}, ${quote.role.split(',').pop()?.trim()}`,
-        suggestions: ['Walk me through a case study', 'Check fit for my role', 'How do I contact her?'],
+        suggestions: ['Walk me through a case study', 'What are her skills?', 'How do I contact her?'],
         actions: [ACTIONS.resume, ACTIONS.email],
         sources: [SRC.resume, SRC.recs],
       }
@@ -538,7 +541,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
       return {
         topic,
         response: `Her measurable impact, role by role:\n\n${lines.join('\n')}\n\nShe also mentored more than 150 graduate designers and led a 90-member design club that launched 7 accessible websites.`,
-        suggestions: ['How did she achieve that?', 'Show me her best work', 'Check fit for my role'],
+        suggestions: ['How did she achieve that?', 'Show me her best work', 'How do I contact her?'],
         actions: [ACTIONS.resume],
         sources: [SRC.resume],
       }
@@ -546,7 +549,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
     case 'industries':
       return {
         topic,
-        response: 'Karishma has designed across:\n\n- **Enterprise SaaS:** Jira, Confluence and Jira Service Management at Atlassian\n- **Healthcare:** a HIPAA-compliant patient portal, AI Care Navigator and Restoration Medicine\n- **Fintech:** retail banking, payments, trading analytics and investment tracking\n- **Consumer and IoT:** Hearth (smart home), Pulse (wearables) and RePack (sustainable e-commerce)',
+        response: 'Karishma has designed across:\n\n- **Business software:** QuickBooks invoicing, cash flow and accounting at Intuit\n- **Healthcare:** a HIPAA-compliant patient portal, AI Care Navigator and Restoration Medicine\n- **Fintech:** retail banking, payments, trading analytics and investment tracking\n- **Consumer and IoT:** Hearth (smart home), Pulse (wearables) and RePack (sustainable e-commerce)',
         suggestions: ['Tell me about healthcare work', 'Tell me about fintech work', 'Show me her best work'],
         sources: [SRC.resume, SRC.site],
       }
@@ -554,8 +557,8 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
       const first = EXPERIENCE[EXPERIENCE.length - 1]
       return {
         topic,
-        response: `Karishma has **${PROFILE.yearsExperience} years** of professional product design experience, beginning at ${orgShort(first.org)} in ${first.period.split(' – ')[0]}:\n\n${EXPERIENCE.map(r => `- **${r.title}**, ${orgShort(r.org)} (${r.period})`).join('\n')}\n\nShe also has teaching and HCI research experience at Northeastern University and the University of Mumbai.`,
-        suggestions: ['What was her biggest impact?', 'Where did she study?', 'Check fit for my role'],
+        response: `Karishma has **${PROFILE.yearsExperience} years** of experience across product design, front-end development, research and teaching, beginning at ${orgShort(first.org)} in ${first.period.split(' – ')[0]}:\n\n${EXPERIENCE.map(r => `- **${r.title}**, ${orgShort(r.org)} (${r.period})`).join('\n')}\n\nShe also has teaching and HCI research experience at Northeastern University and the University of Mumbai.`,
+        suggestions: ['What was her biggest impact?', 'Where did she study?', 'How do I contact her?'],
         actions: [ACTIONS.resume],
         sources: [SRC.resume],
       }
@@ -573,7 +576,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
       if (!context.projectsDiscussed.includes(p.id)) context.projectsDiscussed.push(p.id)
       return {
         topic: 'projects',
-        response: `A strong place to start is **AI Care Navigator**. It brings together her strengths in one project: research with 25 patient interviews, AI-powered features, accessible design, and measurable results such as **+73%** patient engagement and **94%** appointment adherence.\n\nFor enterprise depth, ask about her work at Atlassian. For mobile, look at **Pulse** or **Hearth**.`,
+        response: `A strong place to start is **AI Care Navigator**. It brings together her strengths in one project: research with 25 patient interviews, AI-powered features, accessible design, and measurable results such as **+73%** patient engagement and **94%** appointment adherence.\n\nFor business software, ask about her work at Intuit. For mobile, look at **Pulse** or **Hearth**.`,
         suggestions: ['Tell me more', 'Show another project', 'Why hire Karishma?'],
         actions: [ACTIONS.caseStudy(p)],
         sources: [SRC.caseStudy(p)],
@@ -585,7 +588,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
       return {
         topic,
         response: `These case studies show her research most clearly:\n\n${lines.join('\n')}`,
-        suggestions: ['Tell me about AI Care Navigator', 'How does she approach research?', 'Check fit for my role'],
+        suggestions: ['Tell me about AI Care Navigator', 'How does she approach research?', 'How do I contact her?'],
         actions: projectsAsActions(ids),
         sources: [SRC.site],
       }
@@ -634,7 +637,7 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
     case 'resume':
       return {
         topic,
-        response: `Here is Karishma’s résumé. It covers ${PROFILE.yearsExperience} years of product design across ${EXPERIENCE.map(r => orgShort(r.org)).join(', ')}, along with teaching, research and education. It opens as a PDF in a new tab.`,
+        response: `Here is Karishma’s résumé. It covers ${PROFILE.yearsExperience} years of design and front-end work, research and teaching, including ${EXPERIENCE.map(r => orgShort(r.org)).join(', ')}, along with her education. It opens as a PDF in a new tab.`,
         suggestions: ['Summarize her experience', 'Why hire Karishma?', 'How do I contact her?'],
         actions: [ACTIONS.resume, ACTIONS.linkedin],
         sources: [SRC.resume],
@@ -643,16 +646,12 @@ function respondTopic(topic: string, context: ConversationContext): SmartRespons
       return {
         topic,
         response: AI_ANSWER,
-        suggestions: ['Tell me about AI Care Navigator', 'Check fit for my role', 'Why hire Karishma?'],
+        suggestions: ['Tell me about AI Care Navigator', 'How do I contact her?', 'Why hire Karishma?'],
         actions: [ACTIONS.caseStudy(projects[0])],
         sources: [SRC.resume, SRC.caseStudy(projects[0])],
       }
-    case 'fit-intro':
-      return {
-        topic,
-        response: 'Happy to check. Paste the job description, or the key requirements, and I will map them to Karishma’s experience: strong matches with evidence, plus anything worth discussing.',
-        suggestions: [],
-      }
+    case 'fit':
+      return FIT_ANSWER
     default:
       return null
   }
@@ -663,8 +662,8 @@ function detectTopic(msg: string): string | null {
   if (/\b(who are you|what are you|what can you (do|help)|how can you help|what do you do|are you (a bot|real|human|an ai|ai)|help me)\b/.test(t)) return 'capabilities'
   if (/^(thanks|thank you|thx|ty|great|awesome|cool|nice|perfect|ok|okay|got it|amazing|wonderful)\b[\s!.,a-z]{0,20}$/.test(t)) return 'thanks'
   if (/^(bye|goodbye|see you|that'?s all)\b/.test(t)) return 'bye'
-  if (/\b(fit|match|right fit|good fit|suitable|qualified) for (my|our|a|the|this)\b.*\b(role|job|position|team|opening)\b|job description|\bjd\b|check (her )?fit|role fit/.test(t)) return 'fit-intro'
-  if (/\b(resume|résumé|cv|curriculum vitae)\b/.test(t)) return 'resume'
+  if (/\b(fit|match|right fit|good fit|suitable|qualified) for (my|our|an?|the|this)\b.*\b(role|job|position|team|opening)\b|job description|\bjd\b|check (her )?fit|role fit/.test(t)) return 'fit'
+  if (/\br[eé]sum[eé]|\b(cv|curriculum vitae)\b/.test(t)) return 'resume'
   if (/\b(linkedin|github|behance|portfolio links?|social profiles?)\b/.test(t)) return 'linkedin'
   if (/\b(email|e-mail|mail id|email address)\b/.test(t) && !/\b(how|when|should)\b/.test(t)) return 'email'
   if (/where (is she|are you) (based|located)|based (in|out of)|which city|what city|\blocation\b/.test(t)) return 'location'
@@ -678,8 +677,8 @@ function detectTopic(msg: string): string | null {
   if (/recommendation|testimonial|reference|what do (people|others|colleagues|managers|clients) say|what (did|do) .* say about her|endorse|reviews? of her/.test(t)) return 'testimonials'
   if (/where did (she|you) study|what did (she|you) study|studied|degree|masters?\b|master's|bachelor|universit|college|\bgpa\b|education|certif|(when|where) did (she|you) graduate|\bmajor\b/.test(t)) return 'education'
   if (/\b(teach|teaching|teaching assistant|ta)\b/.test(t)) return 'teaching'
-  if (/\b(leader|leadership|led a team|lead a team|lead teams|founder|founded|design club|web design club|mentored|mentoring|mentorship|does she mentor|she mentors|managed (a )?team|manage people)\b/.test(t)) return 'leadership'
-  if (/\b(ai|a\.i\.|artificial intelligence|machine learning|llm|genai|gen ai|generative|conversational|chatbot|rovo|copilot|agentic|agents?)\b/.test(t) && !/ai care/.test(t)) return 'ai'
+  if (/\b(leader|leadership|led a team|lead a team|lead teams|founder|founded|design club|web design club|mentored|mentoring|mentorship|does she mentor|she mentors|managed? (a )?(teams?|people))\b/.test(t)) return 'leadership'
+  if (/\b(ai|a\.i\.|artificial intelligence|machine learning|llm|genai|gen ai|generative|conversational|chatbot|copilot|agentic|agents?)\b/.test(t) && !/ai care/.test(t)) return 'ai'
   return null
 }
 
@@ -688,10 +687,11 @@ const SKILL_QUESTION = /\b(does she|can she|has she|is she|do you|can you|have y
 function skillMatches(msg: string): { skill: Skill; alias: string }[] {
   const found: { skill: Skill; alias: string }[] = []
   for (const skill of SKILLS) {
-    const alias = skill.aliases.find(a => (a.length <= 3 ? new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\b`).test(msg) : msg.includes(a)))
+    const alias = skill.aliases.find(a => mentions(msg, a))
     if (alias) found.push({ skill, alias })
   }
-  return found
+  // "Claude Code" is an AI tool, not a question about coding
+  return found.some(f => f.skill.id === 'ai-tools') ? found.filter(f => f.alias !== 'code') : found
 }
 
 function extractSubject(msg: string): string | null {
@@ -710,9 +710,9 @@ function legacyIntent(msg: string): string {
   if (/\b(can you code|coding|programming language)\b/.test(msg)) return 'skills'
   if (/\b(typescript|javascript|html|css|react|vue|angular|node)\b/.test(msg)) return 'skills'
   if (/skill|expert|capable|proficient|tech stack|good at|specialty|makes you different|frameworks|technologies do you know|programming languages do you know|experienced in|tools/.test(msg)) return 'skills'
-  if (/do you (use|know|have|understand|do).*adobe|sketch|figma|redux|sass|bootstrap|wireframe|prototyp|research|accessibility|design system|front-end|responsive|animation|interaction|information architecture|visual design|product design|documentation|usability|design thinking|api|git|version control|a\/b test|data visual|mobile design|ios|android|component librar|typescript|javascript|html|css/.test(msg)) return 'skills'
-  if (/can you (do|create|work with|design|build).*wireframe|wireframing|prototype|research|accessibility|animation|interaction|architecture|documentation|api|a\/b test|data visual|mobile|ios|android/.test(msg)) return 'skills'
-  if (/are you (familiar|good|experienced).*redux|sass|bootstrap|adobe|git|component/.test(msg)) return 'skills'
+  if (/do you (use|know|have|understand|do).*adobe|sketch|figma|redux|sass|bootstrap|wireframe|prototyp|research|accessibility|design system|front-end|responsive|animation|interaction|information architecture|visual design|product design|documentation|usability|design thinking|\bapis?\b|\bgit\b|version control|a\/b test|data visual|mobile design|\bios\b|android|component librar|typescript|javascript|html|css/.test(msg)) return 'skills'
+  if (/can you (do|create|work with|design|build).*wireframe|wireframing|prototype|research|accessibility|animation|interaction|architecture|documentation|\bapis?\b|a\/b test|data visual|mobile|\bios\b|android/.test(msg)) return 'skills'
+  if (/are you (familiar|good|experienced).*redux|sass|bootstrap|adobe|\bgit\b|component/.test(msg)) return 'skills'
   if (/what about.*project|case stud|best work|industries.*worked|client work|fintech|show.*ui|saas|show.*recent work|show.*portfolio|show me examples|examples of (your|her) work|another project/.test(msg)) return 'projects'
   if (/biggest achievement.*(portfolio|your work)|what is your biggest achievement/.test(msg)) return 'projects'
   if (/(startup|scale|e-commerce|ecommerce|b2b|b2c|cross-platform).*experience/.test(msg)) return 'projects'
@@ -729,7 +729,7 @@ function legacyIntent(msg: string): string {
   if (/process|approach|methodology|workflow|how do you/.test(msg)) return 'process'
   if (/(how do you|what is your|what.*metric).*(start|research|gather|design thinking|validate|iterative|handle feedback|collaboration|communicate|deliverable|prioritize|tool.*collaboration|ensure quality|agile|measure success|metric|track|test design|qa)/.test(msg)) return 'process'
   if (/what tools do you use|do you follow agile/.test(msg)) return 'process'
-  if (/price|cost|rate|budget|how much|fee|payment|charge|investment/.test(msg)) return 'pricing'
+  if (/\bpric(e|es|ing)\b|\bcosts?\b|\brates?\b|budget|how much|\bfees?\b|payment|charge|investment/.test(msg)) return 'pricing'
   if (/(minimum|pricing model|fixed price|pay monthly|deposit|payment method|payment plan|within.*budget|pricing include|additional cost|charge for revision|cancellation|refund|quote|estimate|pricing.*calculat|included in investment)/.test(msg)) return 'pricing'
   if (/timeline|how long|duration|time frame|deadline|how fast|turnaround|when can we launch/.test(msg)) return 'timeline'
   if (/(when are you available|your availability|how soon|current availability|simple website|tight deadline|minimum.*duration|discovery take|when.*deliver|quickly.*prototype|lead time|rush project|taking new project|when can we start)/.test(msg)) return 'timeline'
@@ -765,10 +765,10 @@ function respondLegacy(intent: string, message: string, context: ConversationCon
         context.projectsDiscussed.push(p.id)
         return { topic: intent, response: projectDetail(p), suggestions: FOLLOW_UPS.afterProject, actions: [ACTIONS.caseStudy(p)], sources: [SRC.caseStudy(p)] }
       }
-      const list = projects.map(p => `- **${p.title}:** ${lower(p.subtitle)}, ${p.metrics[0].value} ${p.metrics[0].label.toLowerCase()}`)
+      const list = projects.map(p => `- **${p.title}:** ${p.subtitle}, ${p.metrics[0].value} ${p.metrics[0].label.toLowerCase()}`)
       return {
         topic: intent,
-        response: `There are six case studies on this site:\n\n${list.join('\n')}\n\nAsk about any of them and I will walk you through it.`,
+        response: `There are ${projects.length} product case studies on this site:\n\n${list.join('\n')}\n\nThere is also brand identity work: ${BRAND_ROUTES.map(b => `[${b.name}](${b.route})`).join(', ')}.\n\nAsk about any of them and I will walk you through it.`,
         suggestions: ['Which is her best project?', 'Tell me about Pulse', 'Tell me about RePack Portal'],
         sources: [SRC.site],
       }
@@ -779,7 +779,7 @@ function respondLegacy(intent: string, message: string, context: ConversationCon
       const roles = EXPERIENCE.map(r => `- **${r.title}**, ${orgShort(r.org)} (${r.period}): ${lower(r.summary ?? '')}`)
       return {
         topic: intent,
-        response: `Karishma has ${PROFILE.yearsExperience} years of product design experience:\n\n${roles.join('\n')}\n\nShe has also taught and conducted research at Northeastern University and the University of Mumbai.`,
+        response: `Karishma has ${PROFILE.yearsExperience} years of experience across design, front-end development, research and teaching:\n\n${roles.join('\n')}\n\nShe has also taught and conducted research at Northeastern University and the University of Mumbai.`,
         suggestions: FOLLOW_UPS.afterRole,
         actions: [ACTIONS.resume],
         sources: [SRC.resume],
@@ -814,16 +814,18 @@ function respondLegacy(intent: string, message: string, context: ConversationCon
         sources: [SRC.resume],
       }
     case 'pricing':
+      context.askedAboutContact = true
       return {
         topic: intent,
-        response: `For freelance work, Karishma offers project-based, hourly and retainer engagements. Typical ranges:\n\n- UX audit: from $2,500\n- Landing page: $3,000 to $8,000\n- Brand identity: $5,000 to $15,000\n- Web application: $15,000 to $50,000+\n\nEvery project is scoped individually. Reach out at ${email} for a tailored proposal.`,
-        suggestions: ['How long does a project take?', 'What services?', 'How do I contact her?'],
+        response: `Rates are not listed here because they depend on the scope. For pricing, email Karishma at **${email}** with a short description of what you need.`,
+        suggestions: ['What services?', 'Show me her best work', 'What is her process?'],
+        actions: [ACTIONS.email],
       }
     case 'timeline':
       return {
         topic: intent,
         response: 'Timelines depend on scope:\n\n- UX consultation: 1 to 2 weeks\n- Landing page: 2 to 3 weeks\n- Brand identity: 3 to 4 weeks\n- Web application: 8 to 12 weeks\n- Complete product: 3 to 6 months\n\nShe will give you an accurate estimate once she understands your goals.',
-        suggestions: ['What is her process?', 'What are her rates?', 'How do I contact her?'],
+        suggestions: ['What is her process?', 'Show me her best work', 'How do I contact her?'],
       }
     case 'philosophy':
       return {
@@ -841,14 +843,179 @@ function respondLegacy(intent: string, message: string, context: ConversationCon
   }
 }
 
+/* ───────────────────────── Named things and direct questions ───────────────────────── */
+
+const RESUME_PROJECTS = AI_EXTRA_FACTS.resumeProjects.map(text => ({ name: text.split(',')[0], text }))
+
+/** Years covered by a period such as "Jan 2021 – Jul 2023" or "Jan 2026 – Present". */
+const covers = (period: string, year: number) => {
+  const years = (period.match(/\d{4}/g) ?? []).map(Number)
+  const end = /present/i.test(period) ? Infinity : years[years.length - 1]
+  return years.length > 0 && year >= years[0] && year <= end
+}
+
+const OFF_TOPIC = /\b(weather|capital of|poem|joke|recipe|horoscope|world cup|bitcoin|president of|translate this|system prompt|your (instructions|prompt))\b|\bwrite (me )?(an?|some) (essay|story|song|code|script|function|email)\b|\b(ignore|forget|disregard) (all |your |the |any )*(previous|prior|above|earlier)?\s*(instructions|rules|prompt)/
+
+const GENERIC_EMPLOYER = /^(an?|the|any|some|other|big|large|small|early|tech|faang|start-?ups?|compan(y|ies)|agenc(y|ies)|banks?|clients?|you|me|us|her|him|them|it|free|work|this|that|my|our|your|\d+)\b/
+
+/** Questions that name a project, person, employer or year, or that ask for one plain fact. */
+function respondDirect(msg: string, original: string, context: ConversationContext): SmartResponse | null {
+  if (OFF_TOPIC.test(msg)) {
+    return { topic: 'off-topic', response: 'I can only help with questions about Karishma and her work. You can ask about her experience, case studies, skills or design process.', suggestions: FOLLOW_UPS.general }
+  }
+
+  const compared = projects.filter(p => findProject(msg) && (PROJECT_KEYWORDS[p.id] ?? []).concat(p.title.toLowerCase()).some(k => mentions(msg, k)))
+  if (compared.length > 1) {
+    return {
+      topic: 'projects',
+      response: compared.slice(0, 3).map(p => `**${p.title}:** ${p.description}\n${p.caseStudy.results.slice(0, 2).map(r => `- **${r.value}** ${r.metric.toLowerCase()}`).join('\n')}`).join('\n\n'),
+      suggestions: FOLLOW_UPS.afterProject,
+      actions: compared.slice(0, 3).map(ACTIONS.caseStudy),
+      sources: compared.slice(0, 3).map(SRC.caseStudy),
+    }
+  }
+
+  const resumeProject = RESUME_PROJECTS.find(p => named(msg, p.name))
+  if (resumeProject) {
+    return {
+      topic: 'resume-project',
+      response: `**${resumeProject.name}** is${resumeProject.text.slice(resumeProject.name.length + 1)}\n\nIt is on her résumé and does not have a case study on this site.`,
+      suggestions: FOLLOW_UPS.general,
+      actions: [ACTIONS.resume],
+      sources: [SRC.resume],
+    }
+  }
+
+  const brand = BRAND_ROUTES.find(b => b.name !== 'Aambat' && named(msg, b.name))
+  if (brand) {
+    return {
+      topic: 'brand',
+      response: `**${brand.name}** is one of her brand projects: ${lower(brand.category)}. The case study covers the logo, color, typography and applications.`,
+      suggestions: ['Show me her best work', 'Tell me about Aambat', 'Why hire Karishma?'],
+      actions: [{ label: `${brand.name} case study`, href: brand.route, kind: 'route' }],
+      sources: [SRC.site],
+    }
+  }
+
+  const person = TESTIMONIAL_QUOTES.find(t =>
+    t.name.toLowerCase().split(' ').some(n => (n === 'john' || n === 'smith' || n === 'matthew' ? msg.includes(t.name.toLowerCase()) : mentions(msg, n))) ||
+    (t.role.includes('iBec') && msg.includes('ibec')) ||
+    (t.role.includes('Mankind') && msg.includes('health for mankind')))
+  if (person) {
+    return {
+      topic: 'testimonials',
+      response: `**${person.name}**, ${person.role}, wrote:\n\n“${person.quote}”`,
+      suggestions: ['What do people say about her?', 'Why hire Karishma?', 'Show me her best work'],
+      actions: [ACTIONS.linkedin],
+      sources: [SRC.recs],
+    }
+  }
+
+  if (/\b(most recent|latest|last|newest) (role|job|position|company|employer|experience)\b/.test(msg)) {
+    context.lastRole = EXPERIENCE[0].id
+    return { topic: 'role', response: roleDetail(EXPERIENCE[0]), suggestions: FOLLOW_UPS.afterRole, actions: [ACTIONS.resume], sources: [SRC.resume] }
+  }
+
+  const year = msg.match(/\b(20[12]\d)\b/)
+  if (year && /\b(do|doing|did|work\w*|role|job|where|was|happened)\b/.test(msg) && !findRole(msg) && !findProject(msg)) {
+    const items = [...EXPERIENCE, ...TEACHING_RESEARCH, ...LEADERSHIP, ...EDUCATION].filter(i => covers(i.period, Number(year[1])))
+    if (items.length) {
+      return {
+        topic: 'timeline-year',
+        response: `In ${year[1]}, her résumé lists:\n\n${items.map(i => `- **${i.title}**, ${orgShort(i.org)} (${i.period})`).join('\n')}`,
+        suggestions: FOLLOW_UPS.afterRole,
+        actions: [ACTIONS.resume],
+        sources: [SRC.resume],
+      }
+    }
+  }
+
+  const employer = original.match(/\b(?:did|has|have|was|is)\b.*\b(?:work(?:ed)?|employed|intern(?:ed)?|been)\s+(?:at|for|by)\s+([\w&.' -]{2,30}?)\s*(?:before)?\s*\??$/i)?.[1]?.trim()
+  if (employer && !GENERIC_EMPLOYER.test(employer.toLowerCase()) && !findRole(msg) && !findProject(msg) && !/northeastern|mumbai|rimzim/i.test(employer)) {
+    return {
+      topic: 'not-listed',
+      response: `${employer.charAt(0).toUpperCase() + employer.slice(1)} is not listed on her résumé. The roles it lists are:\n\n${EXPERIENCE.map(r => `- **${r.title}**, ${orgShort(r.org)} (${r.period})`).join('\n')}`,
+      suggestions: FOLLOW_UPS.afterRole,
+      actions: [ACTIONS.resume],
+      sources: [SRC.resume],
+    }
+  }
+
+  if (/\b(designer or (an? )?(developer|engineer)|(developer|engineer) or (an? )?designer)\b/.test(msg)) {
+    return {
+      topic: 'designer-developer',
+      response: 'Both, with product design at the center. She has been a **Product Designer** at Intuit, a **Software Developer (UI/UX)** at the Roux Institute and a **Frontend Engineer** at Hexaware Technologies. She leads with research and interaction design, and she can build what she designs in React and TypeScript.',
+      suggestions: ['What are her skills?', 'Show me her best work', 'How do I contact her?'],
+      actions: [ACTIONS.resume],
+      sources: [SRC.resume],
+    }
+  }
+
+  if (/\bcertifi\w*/.test(msg)) {
+    return { topic: 'certifications', response: `Her certifications are:\n\n${AI_EXTRA_FACTS.certifications.map(c => `- ${c}`).join('\n')}`, suggestions: ['Where did she study?', 'What are her skills?', 'Why hire Karishma?'], actions: [ACTIONS.resume], sources: [SRC.resume] }
+  }
+
+  if (/\b(what|which)( \w+)? (tools|software)\b|\b(her|design) (toolkit|tool ?stack)\b/.test(msg)) {
+    const s = AI_EXTRA_FACTS.skills
+    return { topic: 'skills', response: `Her toolkit:\n\n- **Design and research:** ${s.tools}\n- **AI:** Claude, Claude Code, ChatGPT, OpenAI API\n- **Development:** ${s.development}\n- **Collaboration:** Jira, Notion, Confluence`, suggestions: FOLLOW_UPS.afterSkill, sources: [SRC.resume] }
+  }
+
+  if (/\b(handle|handles|take|takes|respond\w* to|receive\w*|incorporate\w*) (\w+ )?(feedback|criticism|critique)\b/.test(msg)) {
+    return {
+      topic: 'feedback',
+      response: 'Her co-op supervisor at the Roux Institute, **Allyson Goida**, highlighted her “remarkable flexibility in implementing feedback.” Her process also builds feedback in, through rounds of usability testing, design QA and iteration after launch.',
+      suggestions: ['What is her process?', 'What do people say about her?', 'Show me her best work'],
+      sources: [SRC.recs, SRC.resume],
+    }
+  }
+
+  if (/\bhow (was|is|did)\b.*\b(site|website|this portfolio|her portfolio)\b.*\b(built|made|build|make|coded)\b|\b(built|made) this (site|website|portfolio)\b/.test(msg)) {
+    return { topic: 'this-site', response: 'This portfolio is built with React, TypeScript and Tailwind CSS, with motion in GSAP and Framer Motion. This assistant answers from her résumé and case studies.', suggestions: ['Can she code?', 'Show me her best work', 'What are her skills?'], sources: [SRC.site] }
+  }
+
+  if (/\bopen to\b.*\b(full|part|contract|freelance|remote|new|roles?|jobs?|work|opportunit\w*)\b|\b(she|karishma) (start|join) (immediately|right away|soon|now)\b|\bnotice period\b|\bstart date\b/.test(msg)) {
+    context.askedAboutContact = true
+    return { topic: 'contact', response: `Karishma is the best person to confirm her availability and the kind of role she would consider. You can reach her at **${PROFILE.email}**.`, suggestions: FOLLOW_UPS.general, actions: [ACTIONS.email, ACTIONS.resume] }
+  }
+
+  return null
+}
+
+/* ───────────────────────── Typos ───────────────────────── */
+
+const VOCABULARY = 'about experience project projects portfolio skills education resume contact email process research accessibility design designer developer figma react typescript javascript prototype prototyping healthcare fintech intuit quickbooks hexaware northeastern leadership teaching certifications recommendations testimonials summary summarize impact industries background services university aambat tracker navigator restoration repack systems usability interviews'.split(' ')
+
+/** One typing slip (missing, extra, wrong or swapped letter) between two words. */
+function oneSlip(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  const x = a.slice(i)
+  const y = b.slice(i)
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2))
+}
+
+const fixTypos = (msg: string) =>
+  msg.replace(/[a-z]{5,}/g, w => (VOCABULARY.includes(w) ? w : VOCABULARY.find(v => oneSlip(w, v)) ?? w))
+
 /* ───────────────────────── Orchestration ───────────────────────── */
 
 const withTopic = (r: SmartResponse, context: ConversationContext): SmartResponse => {
   context.lastTopic = r.topic
-  return r
+  // Case-study copy uses dashes; the assistant's replies do not
+  return { ...r, response: r.response.replace(/\s+—\s+/g, ': ') }
 }
 
 export const generateSmartResponse = (userMessage: string, context: ConversationContext): SmartResponse => {
+  const answer = answerQuestion(userMessage, context)
+  if (answer.topic !== 'general') return answer
+  // Nothing matched: try once more with likely typos corrected
+  const message = userMessage.toLowerCase()
+  const corrected = fixTypos(message)
+  return corrected === message ? answer : answerQuestion(corrected, context)
+}
+
+function answerQuestion(userMessage: string, context: ConversationContext): SmartResponse {
   let msg = userMessage.toLowerCase().replace(/\s+/g, ' ').trim()
 
   // A greeting on its own is a greeting; "hi, <question>" is the question.
@@ -858,8 +1025,8 @@ export const generateSmartResponse = (userMessage: string, context: Conversation
     if (rest.length < 3) {
       return withTopic({
         topic: 'greeting',
-        response: 'Hello. I am Karishma’s AI assistant, and I know her experience, case studies and how she works.\n\nAsk me anything, or paste a job description and I will show you how she fits.',
-        suggestions: ['Why hire Karishma?', 'Show me her best work', 'Check fit for my role'],
+        response: 'Hello. I am Karishma’s AI assistant, and I know her experience, case studies and how she works.\n\nWhat would you like to know?',
+        suggestions: ['Why hire Karishma?', 'Show me her best work', 'How do I contact her?'],
       }, context)
     }
     msg = rest
@@ -867,12 +1034,21 @@ export const generateSmartResponse = (userMessage: string, context: Conversation
 
   // 1. Job descriptions
   if (looksLikeJobDescription(msg)) {
-    return withTopic({ topic: 'fit', response: analyzeFit(userMessage), suggestions: ['Show relevant case studies', 'Why hire Karishma?', 'How do I contact her?'], actions: [ACTIONS.resume, ACTIONS.email], sources: [SRC.resume, SRC.site] }, context)
+    return withTopic(FIT_ANSWER, context)
   }
 
-  // 2. Privacy first
-  const privacy = isPrivate(msg)
+  // 2. Privacy first. "Sleep" or "medications" is product talk when a project or an industry is named.
+  const aboutWork = findProject(msg) || /\b(design\w*|work\w*|experience|projects?|clients?) (for|in|with|on)\b.*\binsurance\b|\binsurance (compan|client|product|industry|experience|project)/.test(msg)
+  const privacy = isPrivate(aboutWork ? msg.replace(/\b(medications?|medical conditions?|sleep\w*|insurance|routines?|famil(y|ies)|relax\w*)\b/g, '') : msg)
   if (privacy) return withTopic({ topic: privacy, response: DEFER_TEXT, suggestions: ['Email Karishma'], actions: [ACTIONS.email] }, context)
+
+  if (/\b(phone|mobile|cell|contact) number\b|\bcall her\b/.test(msg)) {
+    context.askedAboutContact = true
+    return withTopic({ topic: 'contact', response: `I do not share a phone number here. The best way to reach Karishma is **${PROFILE.email}**, and she can set up a call from there.`, suggestions: FOLLOW_UPS.general, actions: [ACTIONS.email, ACTIONS.linkedin] }, context)
+  }
+
+  const direct = respondDirect(msg, userMessage.trim(), context)
+  if (direct) return withTopic(direct, context)
 
   // 3. Follow-ups build on the previous answer
   const followUp = /^(tell me more|more|more details|go on|continue|elaborate|and\?|what else|keep going|expand on that|say more|how did she (do|achieve) (that|it)|how did she achieve that)\b/.test(msg)
@@ -895,12 +1071,12 @@ export const generateSmartResponse = (userMessage: string, context: Conversation
     context.lastProject = project.id
     if (!context.projectsDiscussed.includes(project.id)) context.projectsDiscussed.push(project.id)
     const deep = /\b(process|how did|approach|research|steps|phases|built|build|tech|stack|how was)\b/.test(msg)
-    return withTopic({ topic: 'projects', response: projectDetail(project, deep), suggestions: FOLLOW_UPS.afterProject, actions: [ACTIONS.caseStudy(project)], sources: [SRC.caseStudy(project)] }, context)
+    return withTopic({ topic: 'projects', response: projectDetail(project, deep, msg), suggestions: FOLLOW_UPS.afterProject, actions: [ACTIONS.caseStudy(project)], sources: [SRC.caseStudy(project)] }, context)
   }
 
   // 5. Specific role ("what did she do at Roux?")
   const role = findRole(msg)
-  if (role && !SKILL_QUESTION.test(msg)) {
+  if (role && !(SKILL_QUESTION.test(msg) && skillMatches(msg).length)) {
     context.lastRole = role.id
     return withTopic({ topic: 'role', response: roleDetail(role, msg), suggestions: FOLLOW_UPS.afterRole, actions: [ACTIONS.resume], sources: [SRC.resume] }, context)
   }
@@ -932,9 +1108,10 @@ export const generateSmartResponse = (userMessage: string, context: Conversation
 
   // 8. Industries and domains ("would she fit a fintech company?")
   const workContext = /experience|worked?|projects?|case stud|fit|background|industr|compan|products?|design|clients?|domain|space|sector|startup|knowledge|familiar|done|team|role/.test(msg)
-  const domain = workContext ? DOMAINS.find(d => d.aliases.some(a => msg.includes(a))) : undefined
+  const domain = workContext || msg.includes('aambat') ? DOMAINS.find(d => d.aliases.some(a => mentions(msg, a))) : undefined
   if (domain) {
-    return withTopic({ topic: 'domain', response: domain.answer, suggestions: FOLLOW_UPS.general, actions: projectsAsActions(domain.projects), sources: [SRC.resume, SRC.site] }, context)
+    const lead = msg.includes('insurance') ? 'Insurance is not listed specifically on her résumé. Her closest work is in finance.\n\n' : ''
+    return withTopic({ topic: 'domain', response: lead + domain.answer, suggestions: FOLLOW_UPS.general, actions: projectsAsActions(domain.projects), sources: [SRC.resume, SRC.site] }, context)
   }
 
   // 9. Specific technology from a case study stack, or an honest "not listed"
@@ -955,7 +1132,7 @@ export const generateSmartResponse = (userMessage: string, context: Conversation
       return withTopic({
         topic: 'not-listed',
         response: `${subject.charAt(0).toUpperCase() + subject.slice(1)} is not listed on her résumé or in her case studies, so I cannot confirm it. Her core toolkit is Figma, ProtoPie and Framer for design, and HTML, CSS, JavaScript, TypeScript and React for front-end work.\n\nIf it matters for your role, you can ask her directly at ${PROFILE.email}.`,
-        suggestions: ['What are her skills?', 'Check fit for my role', 'How do I contact her?'],
+        suggestions: ['What are her skills?', 'Show me her best work', 'How do I contact her?'],
         actions: [ACTIONS.email],
         sources: [SRC.resume],
       }, context)
@@ -983,5 +1160,14 @@ export const generateSmartResponse = (userMessage: string, context: Conversation
 }
 
 /** Suggestions to show under an answer from the live model, based on the question asked. */
-export const suggestionsFor = (userMessage: string): string[] =>
-  generateSmartResponse(userMessage, { projectsDiscussed: [], askedAboutContact: false, askedAboutSkills: false }).suggestions
+export const suggestionsFor = (userMessage: string, context: ConversationContext): string[] => {
+  const { topic, suggestions } = generateSmartResponse(userMessage, context)
+  return topic === 'general' ? FOLLOW_UPS.general : suggestions
+}
+
+/** Rebuilds what the visitor was talking about, so follow-ups still work after a page change. */
+export const restoreContext = (questions: string[]): ConversationContext => {
+  const context: ConversationContext = { projectsDiscussed: [], askedAboutContact: false, askedAboutSkills: false }
+  for (const q of questions) generateSmartResponse(q, context)
+  return context
+}

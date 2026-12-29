@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { PROFILE } from '../../data/profile.ts'
 
 /**
  * A deliberately tiny markdown renderer for chat replies: paragraphs, "- " and
@@ -70,7 +71,7 @@ function renderLink(label: string, href: string, key: string, { onNavigate }: In
     }
     return <Link key={key} className={cls} to={href} onClick={onNavigate}>{label}</Link>
   }
-  if (SAFE_EXTERNAL.test(href)) {
+  if (href === PROFILE.resumeUrl || SAFE_EXTERNAL.test(href)) {
     return <a key={key} className={cls} href={href} target="_blank" rel="noopener noreferrer">{label}</a>
   }
   return <Fragment key={key}>{label}</Fragment>

@@ -20,9 +20,9 @@ export const PROFILE = {
     github: 'https://github.com/karishmag83',
     behance: 'https://www.behance.net/karishmagawali',
   },
-  yearsExperience: '4+',
+  yearsExperience: '5+',
   summary:
-    'Product designer with 4+ years shipping web and mobile products for B2B and consumer markets, from discovery through launch. ' +
+    'Product designer with 5+ years of experience across design, front-end development, research and teaching, shipping web and mobile products for B2B and consumer markets, from discovery through launch. ' +
     'Combines user research and interaction design with front-end development fluency to create accessible design systems and ' +
     'conversational AI experiences that earn sustained adoption. Leads design sprints and mentors emerging designers while partnering ' +
     'with product and engineering to drive measurable outcomes.',
@@ -68,7 +68,7 @@ export interface CareerItem {
 
 export const EXPERIENCE: CareerItem[] = [
   {
-    id: 'atlassian',
+    id: 'intuit',
     logo: '/logos/intuit.jpg',
     kind: 'experience',
     title: 'Product Designer',
@@ -251,6 +251,7 @@ export const CASE_STUDY_ROUTES: Record<string, string> = {
 }
 
 export const BRAND_ROUTES: { name: string; category: string; route: string }[] = [
+  { name: 'Aambat', category: 'Sour soda brand for client RimZim: naming, identity, packaging, campaign and branded items, designer-led with AI used to explore ideas faster, 2023. It began as a research project while she was working as a UX researcher, her first with RimZim; the team liked the research, knew she was drawn to graphics and packaging, and trusted her to design the whole brand', route: '/brand/aambat' },
   { name: 'Bloom', category: 'Wellness app brand identity', route: '/brand/bloom' },
   { name: 'Volta', category: 'EV startup brand identity', route: '/brand/volta' },
   { name: 'Harvest', category: 'Food delivery brand identity', route: '/brand/harvest' },

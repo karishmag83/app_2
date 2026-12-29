@@ -188,7 +188,7 @@ export default function About() {
             <div className="space-y-6 text-lg leading-[1.75]" style={{ color: 'var(--muted-color)' }}>
               <p className="about-reveal">
                 I am Karishma, a product designer who transforms <Lift>complex, high-stakes workflows into products people trust.</Lift>{' '}
-                With more than four years of experience, I have guided web and mobile products from early research through
+                With more than five years of experience, I have guided web and mobile products from early research through
                 launch across enterprise software, conversational AI, healthcare, and fintech.
               </p>
               <p className="about-reveal">

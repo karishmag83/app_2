@@ -16,6 +16,7 @@ export interface CaseSummary {
   meta: string[]
   problem: string
   did: string[]
+  /** Leave empty when the page reports no results; the Impact block is then hidden. */
   impact: { value: string; label: string }[]
   questions: { q: string; a: string }[]
 }
@@ -354,6 +355,39 @@ export const CASE_SUMMARIES: Record<string, CaseSummary> = {
       {
         "q": "What would she change next time?",
         "a": "Karishma would bring engineering into the research phase earlier. Some contextual benchmarks, such as comparing real-time HRV against a 30-day rolling average, required complex backend calculation, and that feasibility conversation arrived too late. Next, she would explore how the framework serves users with chronic conditions, where misreading data carries higher stakes, and how it can surface the right insight through notifications."
+      }
+    ]
+  },
+  "brand-aambat": {
+    "title": "Aambat",
+    "meta": [
+      "Client: RimZim",
+      "2023",
+      "Designer-led, AI-accelerated"
+    ],
+    "problem": "Most drinks rate flavour with a number or a row of icons. Aambat, a sour soda brand designed for RimZim, explores whether the label itself can show how sour the drink is.",
+    "did": [
+      "Named the brand after the Marathi word for sour and built a wordmark that squeezes in at the centre, the way a sour taste pulls the face toward the middle.",
+      "Applied that pinch to the stripes, colour bands and packaging: gentle for kokum, firmer for raw mango and hardest for tamarind, with the level also written on the side panel.",
+      "Extended the system to the “Make the face” campaign of posters, a billboard and social posts, and to a tote, coasters and a four-can carton."
+    ],
+    "impact": [],
+    "questions": [
+      {
+        "q": "How did the project start?",
+        "a": "It began as a research project. Karishma was working as a UX researcher, and this was her first project with RimZim. The team liked the research and knew she had always been drawn to graphics and packaging, so they trusted her to design the whole brand."
+      },
+      {
+        "q": "How does the label show sourness?",
+        "a": "The label is the rating. Kokum gets a gentle pinch, raw mango a firmer one and tamarind the hardest, so three cans can be compared from across a shop without reading them. The same level is also written on the side panel, so nobody has to rely on the pattern alone."
+      },
+      {
+        "q": "Why does the billboard show one face?",
+        "a": "The posters show one face across three sips, with the stripes tightening around the mouth as the face gives in. The billboard uses only the third sip, because a driver has time for one idea."
+      },
+      {
+        "q": "What would she test next?",
+        "a": "Karishma would test whether people read a tighter pinch as more sour without being told. She would also test whether the kokum and tamarind cans stay easy to tell apart for people with colour vision deficiency."
       }
     ]
   },

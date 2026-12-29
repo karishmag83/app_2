@@ -29,7 +29,7 @@ const MAX_TOTAL_CHARS = 20000
 const RATE_WINDOW_MS = 10 * 60 * 1000
 const RATE_MAX_REQUESTS = 30
 
-const REFUSAL_TEXT = `I can't help with that one. I'm happy to talk about Karishma's work, experience and case studies — or you can reach her at ${PROFILE.email}.`
+const REFUSAL_TEXT = `I cannot help with that one. I am happy to talk about Karishma's work, experience and case studies, or you can reach her at ${PROFILE.email}.`
 
 const hits = new Map<string, number[]>()
 

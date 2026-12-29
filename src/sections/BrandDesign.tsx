@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
+import { AAMBAT } from '@/data/aambat'
 
 // ─── Brand Data ───────────────────────────────────────────────────────────────
 const BRANDS = [
@@ -123,8 +124,43 @@ const BRANDS = [
   },
 ]
 
+type Brand = Omit<typeof BRANDS[0], 'metric'> & {
+  /** isScope: a count of what was made, not a result, so it gets no growth icon. */
+  metric?: typeof BRANDS[0]['metric'] & { isScope?: boolean }
+}
+
+// The metric counts what was designed: the case study does not report any results.
+const AAMBAT_BRAND: Brand = {
+  id: 'aambat',
+  name: AAMBAT.title,
+  tagline: 'Make the Face',
+  category: 'Sour Soda · Brand Identity',
+  year: '2023',
+  description: `${AAMBAT.tagline} Designed for RimZim, from the name and identity to packaging, a campaign and branded items.`,
+  palette: [
+    { hex: '#8E0F48', name: 'Kokum' },
+    { hex: '#F7D4DF', name: 'Pink Salt' },
+    { hex: '#C9D92F', name: 'Raw Mango' },
+    { hex: '#EE8A1D', name: 'Tamarind' },
+  ],
+  typography: { display: 'Archivo Black', body: 'Fira Sans', style: 'Heavy names · Clear small print' },
+  personality: AAMBAT.tags,
+  accent: '#8E0F48',
+  accentLight: '#FCEFF4',
+  accentMid: '#B3245F',
+  process: [
+    { step: '01', label: 'Idea', desc: 'Aambat means sour in Marathi. Sour pulls your face toward the middle, so the wordmark does the same' },
+    { step: '02', label: 'Identity', desc: 'One pinch shapes the wordmark, the stripes and the colour bands' },
+    { step: '03', label: 'Packaging', desc: 'The label is the rating: a gentle pinch for kokum, firmer for raw mango, hardest for tamarind' },
+    { step: '04', label: 'Campaign', desc: 'Make the face: three posters, a billboard and social posts' },
+    { step: '05', label: 'Branded Items', desc: 'A tote, a set of coasters and a four-can carton' },
+  ],
+  metric: { value: '13', label: 'Pieces designed from one rule', sub: '3 cans, 7 campaign pieces, 3 branded items', isScope: true },
+  LogoMark: () => <img src="/aambat/logo/mark.svg" alt="" width={64} height={64} loading="lazy" />,
+}
+
 // ─── Brand Card ───────────────────────────────────────────────────────────────
-function BrandCard({ brand, index }: { brand: typeof BRANDS[0]; index: number }) {
+function BrandCard({ brand, index }: { brand: Brand; index: number }) {
   const [activeStep, setActiveStep] = useState<number | null>(null)
   const navigate = useNavigate()
   const flip = index % 2 === 1
@@ -304,7 +340,7 @@ function BrandCard({ brand, index }: { brand: typeof BRANDS[0]; index: number })
         </div>
 
         {/* Outcome metric */}
-        <div
+        {brand.metric && <div
           className="mx-8 mb-8 rounded-2xl p-5 flex items-center gap-5"
           style={{
             background: `linear-gradient(135deg, ${brand.accent}10, ${brand.accentMid}15)`,
@@ -318,7 +354,7 @@ function BrandCard({ brand, index }: { brand: typeof BRANDS[0]; index: number })
             <p className="text-sm text-gray-600 mt-1 font-medium">{brand.metric.label}</p>
             <p className="text-xs text-gray-400 mt-0.5">{brand.metric.sub}</p>
           </div>
-          <div
+          {!brand.metric.isScope && <div
             className="ml-auto w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: brand.accent + '18' }}
           >
@@ -326,8 +362,8 @@ function BrandCard({ brand, index }: { brand: typeof BRANDS[0]; index: number })
               <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
               <polyline points="17 6 23 6 23 12" />
             </svg>
-          </div>
-        </div>
+          </div>}
+        </div>}
 
         {/* View Case Study button */}
         <div className="mx-8 mb-8">
@@ -414,6 +450,8 @@ export default function BrandDesign() {
 
         {/* Brand Cards */}
         <div className="space-y-10">
+          {/* Odd index: keeps the left/right rhythm with the cards below */}
+          <BrandCard brand={AAMBAT_BRAND} index={1} />
           {BRANDS.map((brand, index) => (
             <BrandCard key={brand.id} brand={brand} index={index} />
           ))}

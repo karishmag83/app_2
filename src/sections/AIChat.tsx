@@ -21,6 +21,7 @@ import { AIMark } from './AIOrb'
 import { PROFILE } from '../data/profile.ts'
 import {
   generateSmartResponse,
+  restoreContext,
   suggestionsFor,
   type ChatAction,
   type ConversationContext,
@@ -43,12 +44,16 @@ interface ChatMessage {
 const STORAGE_KEY = 'karishma-ai-chat-v2'
 const HISTORY_LIMIT = 12
 const MAX_INPUT = 6000
+/** Stays under the endpoint's total limit (server/chat/handler.ts). */
+const MAX_HISTORY_CHARS = 19000
+/** If the live model goes quiet for this long, the on-device engine answers instead. */
+const LIVE_TIMEOUT_MS = 20000
 
 const STARTERS = [
   { icon: BadgeCheck, label: 'Why hire Karishma?', prompt: 'Why should we hire Karishma?' },
   { icon: ScrollText, label: 'Summarize her in 3 lines', prompt: 'Summarize her in 3 lines' },
   { icon: MessagesSquare, label: 'Her work with AI', prompt: 'What is her experience designing AI products?' },
-  { icon: Briefcase, label: 'Check fit for my role', prompt: null },
+  { icon: Briefcase, label: 'Show me her best work', prompt: 'Show me her best work' },
 ] as const
 
 const CASE_STUDY_NAMES = ['AI Care Navigator', 'Restoration Medicine', 'RePack Portal', 'Folio Tracker', 'Hearth', 'Pulse']
@@ -81,21 +86,41 @@ type LiveEvent = { type: 'text' | 'replace'; text: string } | { type: 'reset' | 
 async function streamLive(
   history: { role: 'user' | 'assistant'; content: string }[],
   onEvent: (e: LiveEvent) => void,
-  signal: AbortSignal,
+  visitorSignal: AbortSignal,
 ): Promise<'ok' | 'unavailable' | 'failed'> {
   if (liveUnavailable) return 'unavailable'
-  let res: Response
-  try {
-    res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: history }),
-      signal,
-    })
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err
-    return 'failed'
+  const request = new AbortController()
+  const stopRequest = () => request.abort()
+  visitorSignal.addEventListener('abort', stopRequest, { once: true })
+  let timer = window.setTimeout(stopRequest, LIVE_TIMEOUT_MS)
+  const keepAlive = () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(stopRequest, LIVE_TIMEOUT_MS)
   }
+  try {
+    return await readLive(history, onEvent, request.signal, keepAlive)
+  } catch (err) {
+    // Only the visitor pressing Stop ends the reply. Timeouts and dropped connections fall back.
+    if (visitorSignal.aborted) throw err
+    return 'failed'
+  } finally {
+    window.clearTimeout(timer)
+    visitorSignal.removeEventListener('abort', stopRequest)
+  }
+}
+
+async function readLive(
+  history: { role: 'user' | 'assistant'; content: string }[],
+  onEvent: (e: LiveEvent) => void,
+  signal: AbortSignal,
+  keepAlive: () => void,
+): Promise<'ok' | 'unavailable' | 'failed'> {
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: history }),
+    signal,
+  })
   if (res.status === 503 || res.status === 404 || res.status === 405) {
     liveUnavailable = true
     return 'unavailable'
@@ -107,9 +132,11 @@ async function streamLive(
   const decoder = new TextDecoder()
   let buffer = ''
   let gotText = false
+  let finished = false
   for (;;) {
     const { value, done } = await reader.read()
     if (done) break
+    keepAlive()
     buffer += decoder.decode(value, { stream: true })
     let nl: number
     while ((nl = buffer.indexOf('\n')) >= 0) {
@@ -122,12 +149,14 @@ async function streamLive(
       } catch {
         continue
       }
-      if (event.type === 'error') return gotText ? 'ok' : 'failed'
+      if (event.type === 'error') return 'failed'
+      if (event.type === 'done') finished = true
       if (event.type === 'text' || event.type === 'replace') gotText = true
       onEvent(event)
     }
   }
-  return gotText ? 'ok' : 'failed'
+  // A reply cut off halfway is replaced by a complete on-device answer
+  return gotText && finished ? 'ok' : 'failed'
 }
 
 function ActionChip({ action, onNavigate }: { action: ChatAction; onNavigate: () => void }) {
@@ -177,7 +206,6 @@ function CopyButton({ text }: { text: string }) {
 export default function AIChat({ onClose }: AIChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
   const [input, setInput] = useState('')
-  const [fitMode, setFitMode] = useState(false)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -196,13 +224,16 @@ export default function AIChat({ onClose }: AIChatProps) {
 
   /**
    * Put the cursor in the text box. On touch screens this would raise the
-   * keyboard over the answer, so it only happens there when the visitor asked
-   * to type (force), e.g. "Check fit for my role".
+   * keyboard over the answer, so it only happens with a mouse or trackpad.
    */
-  const focusInput = (force = false) => {
-    const finePointer = window.matchMedia?.('(pointer: fine)').matches
-    if (force || finePointer) inputRef.current?.focus({ preventScroll: true })
+  const focusInput = () => {
+    if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true })
   }
+
+  // A restored conversation keeps its thread
+  useEffect(() => {
+    contextRef.current = restoreContext(loadMessages().filter(m => m.role === 'user').map(m => m.text))
+  }, [])
 
   // Enter animation + focus management
   useEffect(() => {
@@ -262,8 +293,8 @@ export default function AIChat({ onClose }: AIChatProps) {
     const el = inputRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, fitMode ? 220 : 132)}px`
-  }, [input, fitMode])
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`
+  }, [input])
 
   const close = useCallback(() => {
     if (closingRef.current) return
@@ -321,27 +352,25 @@ export default function AIChat({ onClose }: AIChatProps) {
       abortRef.current?.signal.addEventListener('abort', finish, { once: true })
     })
 
-  const send = async (raw: string, opts: { fit?: boolean } = {}) => {
+  const send = async (raw: string) => {
     const text = raw.trim()
     if (!text || busy) return
-    const isFit = opts.fit ?? fitMode
-    const content = isFit && !/^job description:/i.test(text) ? `Job description:\n${text}` : text
 
-    const userMsg: ChatMessage = { id: nextId(), role: 'user', text: isFit ? text : content }
+    const userMsg: ChatMessage = { id: nextId(), role: 'user', text }
     const botId = nextId()
-    const history = [...messages, { ...userMsg, text: content }]
+    const history = [...messages, userMsg]
       .slice(-HISTORY_LIMIT)
       .map(m => ({ role: m.role, content: m.text }))
+    while (history.length > 1 && history.reduce((n, m) => n + m.content.length, 0) > MAX_HISTORY_CHARS) history.shift()
     while (history.length && history[0].role !== 'user') history.shift()
 
     setMessages(prev => [...prev, userMsg, { id: botId, role: 'assistant', text: '', streaming: true }])
     setInput('')
-    setFitMode(false)
     setBusy(true)
 
     const controller = new AbortController()
     abortRef.current = controller
-    const local = () => generateSmartResponse(content, contextRef.current)
+    const local = () => generateSmartResponse(text, contextRef.current)
 
     try {
       let acc = ''
@@ -358,7 +387,7 @@ export default function AIChat({ onClose }: AIChatProps) {
       )
 
       if (result === 'ok') {
-        patchMessage(botId, () => ({ text: acc, streaming: false, suggestions: suggestionsFor(content), sources: deriveSources(acc) }))
+        patchMessage(botId, () => ({ text: acc, streaming: false, suggestions: suggestionsFor(text, contextRef.current), sources: deriveSources(acc) }))
         setAnnouncement(acc.replace(/\*\*/g, ''))
       } else {
         const answer = local()
@@ -380,27 +409,23 @@ export default function AIChat({ onClose }: AIChatProps) {
     stop()
     contextRef.current = { projectsDiscussed: [], askedAboutContact: false, askedAboutSkills: false }
     setMessages([])
-    setFitMode(false)
     setInput('')
     focusInput()
   }
 
-  const startFit = () => {
-    setFitMode(true)
-    window.setTimeout(() => focusInput(true), 0)
-  }
-
   const onSuggestion = (s: string) => {
-    if (/check fit|fit for my role/i.test(s)) return startFit()
     if (/^email karishma$/i.test(s)) {
       window.location.href = 'mailto:karishmadilipgawali@gmail.com'
       return
     }
-    void send(s, { fit: false })
+    void send(s)
   }
 
   const last = messages[messages.length - 1]
-  const showSuggestions = !busy && last?.role === 'assistant' && (last.suggestions?.length ?? 0) > 0
+  // Do not suggest what the visitor has already asked ("Tell me more" can repeat)
+  const asked = new Set(messages.filter(m => m.role === 'user').map(m => m.text.toLowerCase()))
+  const fresh = (last?.suggestions ?? []).filter(s => !asked.has(s.toLowerCase()) || /^(tell me more|show another project)$/i.test(s))
+  const showSuggestions = !busy && last?.role === 'assistant' && fresh.length > 0
 
   return (
     <>
@@ -451,7 +476,7 @@ export default function AIChat({ onClose }: AIChatProps) {
                   Ask anything about Karishma's work.
                 </p>
                 <p className="mt-2 text-[13.5px] leading-relaxed sm:text-[14px]" style={{ color: 'var(--muted-color)' }}>
-                  Ask about her experience, case studies or process, or paste a job description to see how she fits.
+                  Ask about her experience, case studies, skills or process.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -460,7 +485,7 @@ export default function AIChat({ onClose }: AIChatProps) {
                     key={label}
                     type="button"
                     className="chat-starter flex items-center gap-2.5 rounded-2xl p-3 text-left text-[13.5px] font-medium leading-snug sm:flex-col sm:items-start sm:gap-3 sm:p-3.5"
-                    onClick={() => (prompt ? void send(prompt, { fit: false }) : startFit())}
+                    onClick={() => void send(prompt)}
                   >
                     <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--primary-color)' }} aria-hidden="true" />
                     {label}
@@ -511,7 +536,7 @@ export default function AIChat({ onClose }: AIChatProps) {
 
           {showSuggestions && (
             <div className="mt-4 flex flex-wrap gap-2" aria-label="Suggested questions">
-              {last.suggestions!.map(s => (
+              {fresh.map(s => (
                 <button key={s} type="button" className="chat-suggestion rounded-full px-3.5 py-1.5 text-[13px] font-medium" onClick={() => onSuggestion(s)}>
                   {s}
                 </button>
@@ -528,20 +553,9 @@ export default function AIChat({ onClose }: AIChatProps) {
             void send(input)
           }}
         >
-          {fitMode && (
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: 'var(--primary-color)' }}>
-                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-                Role fit: paste a job description
-              </span>
-              <button type="button" className="text-[12.5px] font-medium hover:underline" style={{ color: 'var(--subtle-color)' }} onClick={() => setFitMode(false)}>
-                Cancel
-              </button>
-            </div>
-          )}
           <div className="chat-input-wrap flex items-end gap-2 rounded-[22px] p-1.5 pl-4">
             <label htmlFor="chat-input" className="sr-only">
-              {fitMode ? 'Job description' : 'Ask about Karishma'}
+              Ask about Karishma
             </label>
             <textarea
               id="chat-input"
@@ -556,7 +570,7 @@ export default function AIChat({ onClose }: AIChatProps) {
                   void send(input)
                 }
               }}
-              placeholder={fitMode ? 'Paste the role’s responsibilities and requirements…' : 'Ask about her work or fit…'}
+              placeholder="Ask about her work…"
               className="chat-input max-h-40 flex-1 resize-none bg-transparent py-2 text-[16px] leading-relaxed outline-none sm:max-h-56 sm:text-[14.5px]"
             />
             {busy ? (

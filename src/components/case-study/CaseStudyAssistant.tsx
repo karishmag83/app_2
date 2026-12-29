@@ -220,7 +220,7 @@ function SummaryDialog({ summary, open, onClose, sheet, tone }: {
                 </ul>
               </section>
 
-              <section className="csa-block">
+              {summary.impact.length > 0 && <section className="csa-block">
                 <h3 className="csa-label">Impact</h3>
                 <dl className={`csa-stats ${summary.impact.some(s => s.value.length > 8) ? 'is-long' : ''}`}>
                   {summary.impact.map(s => (
@@ -230,7 +230,7 @@ function SummaryDialog({ summary, open, onClose, sheet, tone }: {
                     </div>
                   ))}
                 </dl>
-              </section>
+              </section>}
 
               <section className="csa-block">
                 <h3 className="csa-label">Questions about this case study</h3>
